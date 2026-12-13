@@ -1,0 +1,66 @@
+// Local checks and a few SSH shortcuts. Set pi=user@host in gradle.properties.
+def piHost = {
+    def value = providers.gradleProperty('pi').orElse(providers.environmentVariable('PI_HOST')).getOrElse('')
+    if (!(value ==~ /(?:[A-Za-z_][A-Za-z0-9_.-]*@)?[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?/)) {
+        throw new GradleException('Set -Ppi=user@host, pi in gradle.properties, or PI_HOST (a hostname or IPv4 address).')
+    }
+    value
+}
+
+tasks.register('test', Exec) {
+    group = 'verification'
+    description = 'Run the Python unit tests.'
+    commandLine 'python3', '-B', '-m', 'unittest', '-v'
+}
+
+tasks.register('previews', Exec) {
+    group = 'documentation'
+    description = 'Render display previews into docs/images.'
+    commandLine 'python3', '-B', 'scripts/previews.py'
+}
+
+def remoteTask = { String name, String help, Closure commands ->
+    tasks.register(name, Exec) {
+        group = 'raspberry pi'
+        description = help
+        doFirst { commandLine(['ssh', '--', piHost()] + commands()) }
+    }
+}
+
+// Commands contain only fixed text or values checked against the choices below.
+tasks.register('piSsh', Exec) {
+    group = 'raspberry pi'
+    description = 'Open an interactive shell on the Pi.'
+    standardInput = System.in
+    doFirst { commandLine 'ssh', '-tt', '--', piHost() }
+}
+remoteTask('piStatus', 'Show the saved face, orientation and systemd status.', {
+    ['''set -e
+cd "$HOME/epaper"
+printf 'Face: '; if [ -f .face ]; then cat .face; elif [ -f .calendar ]; then echo calendar; else echo day-dial; fi
+printf 'Orientation: '; if [ -f .orientation ]; then cat .orientation; else echo 0; fi
+systemctl --no-pager --full status epaper-clock.service epaper-clock.timer || [ "$?" -eq 3 ]''']
+})
+remoteTask('piLogs', 'Show the most recent 50 clock journal entries.', {
+    ['journalctl -u epaper-clock.service -n 50 --no-pager']
+})
+remoteTask('piFace', 'Save a face for the next refresh (-Pface=day-dial).', {
+        def face = providers.gradleProperty('face').getOrElse('')
+        if (!(face in ['day-dial', 'clock', 'calendar', 'health', 'rotate'])) {
+            throw new GradleException('Use -Pface=day-dial|clock|calendar|health|rotate.')
+        }
+        ['cd "$HOME/epaper" && python3 -B status.py --set-face ' + face]
+})
+remoteTask('piOrientation', 'Save display rotation (-Pdegrees=0 or 180).', {
+        def degrees = providers.gradleProperty('degrees').getOrElse('')
+        if (!(degrees in ['0', '180'])) {
+            throw new GradleException('Use -Pdegrees=0|180.')
+        }
+        ['cd "$HOME/epaper" && python3 -B status.py --set-orientation ' + degrees]
+})
+
+tasks.register('piDeploy', Exec) {
+    group = 'raspberry pi'
+    description = 'Deploy the Python files and units, preserving Pi settings and driver.'
+    doFirst { commandLine 'bash', 'scripts/deploy.sh', piHost() }
+}

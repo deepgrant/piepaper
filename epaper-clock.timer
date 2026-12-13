@@ -1,0 +1,11 @@
+[Unit]
+Description=Update the ePaper clock every five minutes
+
+[Timer]
+# Prepare 30 seconds ahead of :00, :05, ... :55. status.py times panel power-up.
+# UTC covers both 1 a.m. hours when daylight saving time ends.
+OnCalendar=*:04/5:30 UTC
+AccuracySec=1us
+
+[Install]
+WantedBy=timers.target

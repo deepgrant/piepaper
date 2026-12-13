@@ -1,0 +1,11 @@
+[Unit]
+Description=Refresh the Waveshare ePaper clock
+# The Pi Zero has no battery-backed clock. Wait for the first sync after boot.
+ConditionPathExists=/run/systemd/timesync/synchronized
+
+[Service]
+Type=oneshot
+User=pi
+WorkingDirectory=/home/pi/epaper
+ExecStart=/usr/bin/python3 /home/pi/epaper/status.py --scheduled
+TimeoutStartSec=65s

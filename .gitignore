@@ -221,3 +221,13 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Gradle and local display state
+.gradle/
+/gradle.properties
+/.face
+/.orientation
+/.calendar
+/.last-calendar
+/.lgd-nfy*
+.DS_Store
