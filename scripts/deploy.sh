@@ -13,7 +13,7 @@ set -eu
 stage=$(mktemp -d)
 paused=0
 installing=0
-files='clock_face.py pi_health.py status.py'
+files='clock_face.py pi_health.py astronomy.py sun_moon.py status.py'
 units='epaper-clock.service epaper-clock.timer'
 cleanup() {
     result=$?
@@ -46,7 +46,7 @@ tar -xzf - -C "$stage"
 for file in $files $units; do test -f "$stage/$file"; done
 python3 - "$stage" <<'PY'
 import pathlib, sys
-for name in ('clock_face.py', 'pi_health.py', 'status.py'):
+for name in ('clock_face.py', 'pi_health.py', 'astronomy.py', 'sun_moon.py', 'status.py'):
     path = pathlib.Path(sys.argv[1], name)
     compile(path.read_bytes(), str(path), 'exec')
 PY
@@ -85,5 +85,5 @@ paused=0
 installing=0
 echo 'Deployed. The timer will refresh the display at its next scheduled tick.'
 REMOTE
-tar -czf - clock_face.py pi_health.py status.py epaper-clock.service epaper-clock.timer |
+tar --format=ustar -czf - clock_face.py pi_health.py astronomy.py sun_moon.py status.py epaper-clock.service epaper-clock.timer |
     ssh -- "$destination" "$remote"

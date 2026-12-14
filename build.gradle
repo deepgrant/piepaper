@@ -44,12 +44,32 @@ systemctl --no-pager --full status epaper-clock.service epaper-clock.timer || [ 
 remoteTask('piLogs', 'Show the most recent 50 clock journal entries.', {
     ['journalctl -u epaper-clock.service -n 50 --no-pager']
 })
+def locationOption = { boolean required ->
+    def property = providers.gradleProperty('location')
+    if (!required && !property.isPresent()) return ''
+    def values = property.getOrElse('').split(',', -1)
+    if (values.length != 2) throw new GradleException('Use -Plocation=LAT,LON.')
+    values.eachWithIndex { value, index ->
+        if (!(value ==~ /[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?/)) {
+            throw new GradleException('Use numeric -Plocation=LAT,LON.')
+        }
+        def number = Double.parseDouble(value)
+        if (!Double.isFinite(number) || Math.abs(number) > (index == 0 ? 90 : 180)) {
+            throw new GradleException('Location must be finite, latitude -90..90 and longitude -180..180.')
+        }
+    }
+    ' --location=' + values.join(',')
+}
 remoteTask('piFace', 'Save a face for the next refresh (-Pface=day-dial).', {
         def face = providers.gradleProperty('face').getOrElse('')
-        if (!(face in ['day-dial', 'clock', 'calendar', 'health', 'rotate'])) {
-            throw new GradleException('Use -Pface=day-dial|clock|calendar|health|rotate.')
+        if (!(face in ['day-dial', 'sun-moon', 'clock', 'calendar', 'health', 'rotate'])) {
+            throw new GradleException('Use -Pface=day-dial|sun-moon|clock|calendar|health|rotate.')
         }
-        ['cd "$HOME/epaper" && python3 -B status.py --set-face ' + face]
+        ['cd "$HOME/epaper" && python3 -B status.py --set-face ' + face + locationOption(false)]
+})
+
+remoteTask('piLocation', 'Save Sun & Moon coordinates (-Plocation=42.36,-71.06).', {
+    ['cd "$HOME/epaper" && python3 -B status.py' + locationOption(true)]
 })
 remoteTask('piOrientation', 'Save display rotation (-Pdegrees=0 or 180).', {
         def degrees = providers.gradleProperty('degrees').getOrElse('')

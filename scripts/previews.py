@@ -3,6 +3,7 @@
 import sys
 from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from PIL import Image, ImageOps
 
@@ -11,6 +12,8 @@ sys.path.insert(0, str(ROOT))
 
 from clock_face import render, render_health
 from pi_health import Health
+from astronomy import sky_at
+from sun_moon import render_sun_moon
 
 
 def main():
@@ -19,8 +22,11 @@ def main():
     when = datetime(2026, 12, 13, 16, 5)
     hostname, address = "zero-hat", "192.0.2.42"
     health = Health(cpu_c=43.2, free_gib=18.6, wifi_dbm=-58)
-    for face in ("day-dial", "clock", "calendar", "health"):
-        if face == "health":
+    for face in ("day-dial", "clock", "calendar", "health", "sun-moon"):
+        if face == "sun-moon":
+            daytime = datetime(2026, 12, 13, 14, 5, tzinfo=ZoneInfo("America/New_York"))
+            black, red = render_sun_moon(daytime, address, sky_at(daytime, 42.36, -71.06))
+        elif face == "health":
             black, red = render_health(health, hostname, address)
         else:
             black, red = render(when, hostname, address, face)

@@ -227,6 +227,7 @@ __marimo__/
 /gradle.properties
 /.face
 /.orientation
+/.location
 /.calendar
 /.last-calendar
 /.lgd-nfy*
